@@ -7,15 +7,32 @@
 // Run it the way the grader does:
 //   mkdir -p out && MAKEFUN_BOT_DIR=. MAKEFUN_OUTPUT_DIR=out node main.ts
 
-import { copyFileSync, mkdirSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const BOT_DIR = process.env.MAKEFUN_BOT_DIR ?? '/bot';
 const OUTPUT_DIR = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
+// Validate the list before copying it: POSTS.json must name 1 to 4 posts,
+// each address a string. A bad list fails loudly here instead of passing a
+// broken file to the grader, which would refuse the entry.
+const postsPath = join(BOT_DIR, 'POSTS.json');
+let posts;
+try {
+  const parsed = JSON.parse(readFileSync(postsPath, 'utf8'));
+  posts = parsed.posts;
+} catch (err) {
+  console.error(`POSTS.json could not be read as JSON: ${(err as Error).message}`);
+  process.exit(1);
+}
+if (!Array.isArray(posts) || posts.length < 1 || posts.length > 4 || !posts.every((p) => typeof p === 'string' && p.length > 0)) {
+  console.error('POSTS.json must hold {"posts": [...]} with 1 to 4 post addresses.');
+  process.exit(1);
+}
+
 mkdirSync(OUTPUT_DIR, { recursive: true });
 try {
-  copyFileSync(join(BOT_DIR, 'POSTS.json'), join(OUTPUT_DIR, 'POSTS.json'));
+  copyFileSync(postsPath, join(OUTPUT_DIR, 'POSTS.json'));
 } catch (err) {
   console.error(`POSTS.json could not be copied from ${BOT_DIR}: ${(err as Error).message}`);
   process.exit(1);
